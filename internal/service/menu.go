@@ -119,8 +119,8 @@ func (s *MenuService) CreateMenu(menu *model.Menu) error {
 	return s.MenuRepository.CreateMenu(menu)
 }
 
-func (s *MenuService) UpdateMenu(menu *model.Menu) error {
-	return s.MenuRepository.UpdateMenu(menu)
+func (s *MenuService) UpdateMenu(menu *model.Menu, isAdmin bool) error {
+	return s.MenuRepository.UpdateMenu(menu, isAdmin)
 }
 
 func (s *MenuService) DeleteMenu(id uint) error {

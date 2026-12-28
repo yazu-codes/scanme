@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/yazu-codes/scanme.git/internal/dto"
 	"github.com/yazu-codes/scanme.git/internal/model"
+	"github.com/yazu-codes/scanme.git/internal/repository"
 	"github.com/yazu-codes/scanme.git/internal/service"
 )
 
@@ -197,7 +199,11 @@ func (h *PublicHandler) UpdateMenu(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	err := h.service.UpdateMenu(&menu)
+	err := h.service.UpdateMenu(&menu, c.GetString("role") == "admin")
+	if errors.Is(err, repository.ErrForeignItem) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

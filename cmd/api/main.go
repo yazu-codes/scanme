@@ -87,7 +87,7 @@ func main() {
 		dsn = "app.db"
 	}
 
-	fmt.Println("DSN:", dsn)
+	fmt.Printf("Connecting to database %s on %s:%d\n", dbname, host, port)
 
 	db := database.Connect(dsn)
 

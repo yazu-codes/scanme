@@ -11,8 +11,32 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// ErrForeignItem is returned when an update names a menu item that isn't (or is
+// no longer) part of the menu being updated.
+var ErrForeignItem = errors.New("the menu contains a dish that no longer exists or belongs to another menu, please reload and try again")
+
 type MenuRepository struct {
 	DB *gorm.DB
+}
+
+// ownedIDs returns which of the given ids are rows of the model that belong to
+// the menu. The ids come from the client, so they can't be trusted.
+func ownedIDs(tx *gorm.DB, record any, menuID int64, ids []int64) (map[int64]bool, error) {
+	owned := make(map[int64]bool, len(ids))
+	if len(ids) == 0 {
+		return owned, nil
+	}
+
+	var found []int64
+	if err := tx.Model(record).
+		Where("menu_id = ? AND id IN ?", menuID, ids).
+		Pluck("id", &found).Error; err != nil {
+		return nil, err
+	}
+	for _, id := range found {
+		owned[id] = true
+	}
+	return owned, nil
 }
 
 func (m *MenuRepository) AllEligibleForYumm() (model.Menus, error) {
@@ -197,17 +221,21 @@ func (m *MenuRepository) CreateMenu(menu *model.Menu) error {
 	return nil
 }
 
-func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
+// UpdateMenu saves the whole menu. Only admins may change whether it is
+// suspended; for everyone else that field is ignored.
+func (m *MenuRepository) UpdateMenu(menu *model.Menu, isAdmin bool) error {
 	tx := m.DB.Begin()
 	if tx.Error != nil {
 		return tx.Error
 	}
 
-	if err := tx.Model(&model.Menu{}).
-		Where("id = ?", menu.ID).
-		Update("suspended", menu.Suspended).Error; err != nil {
-		tx.Rollback()
-		return err
+	if isAdmin {
+		if err := tx.Model(&model.Menu{}).
+			Where("id = ?", menu.ID).
+			Update("suspended", menu.Suspended).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
 	}
 
 	// Make sure the foreign key is right regardless of what the client sent
@@ -234,10 +262,22 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 
 	// Collect the IDs of items the client wants to keep (existing items being
 	// updated). Anything with id == 0 is a brand-new item and has no id yet.
-	var keepIDs []uint
+	var keepIDs []int64
 	for _, item := range menu.MenuItems {
 		if item.ID != 0 {
-			keepIDs = append(keepIDs, uint(item.ID))
+			keepIDs = append(keepIDs, item.ID)
+		}
+	}
+
+	ownedItems, err := ownedIDs(tx, &model.MenuItem{}, menu.ID, keepIDs)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	for _, id := range keepIDs {
+		if !ownedItems[id] {
+			tx.Rollback()
+			return ErrForeignItem
 		}
 	}
 
@@ -261,7 +301,7 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 			}
 		} else {
 			if err := tx.Model(&model.MenuItem{}).
-				Where("id = ?", item.ID).
+				Where("id = ? AND menu_id = ?", item.ID, menu.ID).
 				Omit("id").
 				Omit("menu_id").
 				Updates(&item).Error; err != nil {
@@ -270,7 +310,7 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 			}
 
 			if err := tx.Model(&model.MenuItem{}).
-				Where("id = ?", item.ID).
+				Where("id = ? AND menu_id = ?", item.ID, menu.ID).
 				Update("enabled", item.Enabled).Error; err != nil {
 				tx.Rollback()
 				return err
@@ -287,6 +327,16 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 		}
 	}
 
+	// Links are skipped rather than refused when they belong to another menu:
+	// MenuOwner.ReviewLinks is loaded by the owner's id, so where that differs
+	// from the menu's id the dashboard is sent (and sends back) links that
+	// aren't this menu's. They must not be edited or moved here.
+	ownedLinks, err := ownedIDs(tx, &model.ReviewLink{}, menu.ID, keepLinkIDs)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+
 	deleteLinkQuery := tx.Where("menu_id = ?", menu.ID)
 	if len(keepLinkIDs) > 0 {
 		deleteLinkQuery = deleteLinkQuery.Where("id NOT IN ?", keepLinkIDs)
@@ -297,6 +347,9 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 	}
 
 	for _, link := range menu.MenuOwner.ReviewLinks {
+		if link.ID != 0 && !ownedLinks[link.ID] {
+			continue
+		}
 		link.MenuID = menu.ID
 		if link.ID == 0 {
 			if err := tx.Create(&link).Error; err != nil {
@@ -305,7 +358,7 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 			}
 		} else {
 			if err := tx.Model(&model.ReviewLink{}).
-				Where("id = ?", link.ID).
+				Where("id = ? AND menu_id = ?", link.ID, menu.ID).
 				Omit("id").
 				Omit("menu_id").
 				Updates(&link).Error; err != nil {
@@ -313,7 +366,7 @@ func (m *MenuRepository) UpdateMenu(menu *model.Menu) error {
 				return err
 			}
 			if err := tx.Model(&model.ReviewLink{}).
-				Where("id = ?", link.ID).
+				Where("id = ? AND menu_id = ?", link.ID, menu.ID).
 				Update("menu_id", link.MenuID).Error; err != nil {
 				tx.Rollback()
 				return err

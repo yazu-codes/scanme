@@ -1,0 +1,137 @@
+package repository
+
+import (
+	"errors"
+	"os"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/yazu-codes/scanme.git/internal/model"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+)
+
+// These tests need a throwaway Postgres database, for example:
+//
+//	TEST_DATABASE_DSN="host=localhost user=postgres dbname=scanme_test sslmode=disable" go test ./...
+func testDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	dsn := os.Getenv("TEST_DATABASE_DSN")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_DSN is not set")
+	}
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&model.Menu{}, &model.MenuConfiguration{}, &model.MenuItem{},
+		&model.MenuOwner{}, &model.CardMenuCode{}, &model.ReviewLink{}); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func createMenu(t *testing.T, r *MenuRepository, slug string) model.Menu {
+	t.Helper()
+	slug += "-" + uuid.NewString()
+	menu := model.Menu{
+		MenuOwner: model.MenuOwner{Name: slug, UrlName: slug},
+		MenuItems: []model.MenuItem{{Name: slug + " soup", Price: 4.5, Enabled: true}},
+	}
+	if err := r.CreateMenu(&menu); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { r.DeleteMenu(uint(menu.ID)) })
+	link := model.ReviewLink{MenuID: menu.ID, URL: "https://example.com/" + slug, Title: slug}
+	if err := r.DB.Create(&link).Error; err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.GetMenuByID(uint(menu.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return *got
+}
+
+func TestUpdateMenuCannotTouchAnotherMenu(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	mine := createMenu(t, r, "test-mine")
+	other := createMenu(t, r, "test-other")
+
+	stolenItem := mine
+	stolenItem.MenuItems = []model.MenuItem{other.MenuItems[0]}
+	stolenItem.MenuItems[0].Price = 0.01
+	if err := r.UpdateMenu(&stolenItem, false); !errors.Is(err, ErrForeignItem) {
+		t.Fatalf("editing another menu's item: got %v, want ErrForeignItem", err)
+	}
+
+	var item model.MenuItem
+	r.DB.First(&item, other.MenuItems[0].ID)
+	if item.Price != 4.5 || item.MenuID != other.ID {
+		t.Fatalf("another menu's item changed: %+v", item)
+	}
+}
+
+func TestUpdateMenuCannotTakeAnotherMenusReviewLink(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	mine := createMenu(t, r, "test-mine")
+	other := createMenu(t, r, "test-other")
+
+	var link model.ReviewLink
+	r.DB.Where("menu_id = ?", other.ID).First(&link)
+	original := link
+	link.Title = "changed"
+	mine.MenuOwner.ReviewLinks = []model.ReviewLink{link}
+	if err := r.UpdateMenu(&mine, false); err != nil {
+		t.Fatalf("a link from another menu must not block saving: %v", err)
+	}
+
+	var after model.ReviewLink
+	r.DB.First(&after, link.ID)
+	if after != original {
+		t.Fatalf("another menu's link changed: %+v, was %+v", after, original)
+	}
+}
+
+func TestUpdateMenuStillSavesOwnChanges(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	menu := createMenu(t, r, "test-mine")
+
+	menu.MenuItems[0].Price = 5.2
+	menu.MenuItems = append(menu.MenuItems, model.MenuItem{Name: "new dish", Price: 3, Enabled: true})
+	if err := r.UpdateMenu(&menu, false); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := r.GetMenuByID(uint(menu.ID))
+	if len(got.MenuItems) != 2 {
+		t.Fatalf("got %d items, want 2", len(got.MenuItems))
+	}
+	var edited model.MenuItem
+	r.DB.First(&edited, menu.MenuItems[0].ID)
+	if edited.Price != 5.2 {
+		t.Fatalf("price not saved: %v", edited.Price)
+	}
+}
+
+func TestOnlyAdminsChangeSuspended(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	menu := createMenu(t, r, "test-mine")
+	if err := r.SuspendMenu(uint(menu.ID)); err != nil {
+		t.Fatal(err)
+	}
+
+	menu.Suspended = false
+	if err := r.UpdateMenu(&menu, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.GetMenuByID(uint(menu.ID)); !got.Suspended {
+		t.Fatal("an ordinary user lifted the suspension")
+	}
+
+	if err := r.UpdateMenu(&menu, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.GetMenuByID(uint(menu.ID)); got.Suspended {
+		t.Fatal("an admin could not lift the suspension")
+	}
+}
