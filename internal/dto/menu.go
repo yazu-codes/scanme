@@ -1,7 +1,10 @@
 package dto
 
-// Public-facing shapes, no DB identifiers exposed
+// Public-facing shapes. The only DB identifiers exposed are the menu's and the
+// items' ids, which the ordering service needs to say what was ordered.
 type PublicMenu struct {
+	ID                int64                   `json:"id,omitempty"`
+	OrderTypes        []string                `json:"order_types,omitempty"`
 	MenuOwner         PublicMenuOwner         `json:"menu_owner"`
 	MenuConfiguration PublicMenuConfiguration `json:"menu_configuration"`
 	MenuItems         []PublicMenuItem        `json:"menu_items"`
@@ -30,6 +33,7 @@ type PublicMenuConfiguration struct {
 }
 
 type PublicMenuItem struct {
+	ID                   int64   `json:"id,omitempty"`
 	Name                 string  `json:"name"`
 	NameEn               string  `json:"name_en"`
 	Price                float64 `json:"price"`
@@ -46,6 +50,10 @@ type PublicReviewLink struct {
 	URL      string `json:"url"`
 	Title    string `json:"title"`
 	ImageURL string `json:"image_url"`
+}
+
+type SetOrderTypesRequest struct {
+	OrderTypes []string `json:"order_types"`
 }
 
 type SetMenuAssociationsRequest struct {

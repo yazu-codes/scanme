@@ -12,6 +12,7 @@ import (
 	"github.com/yazu-codes/scanme.git/internal/model"
 	"github.com/yazu-codes/scanme.git/internal/repository"
 	"github.com/yazu-codes/scanme.git/internal/service"
+	"gorm.io/gorm"
 )
 
 type PublicHandler struct {
@@ -271,6 +272,36 @@ func (h *PublicHandler) EnableMenuById(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Menu enabled successfully"})
+}
+
+// SetOrderTypes sets which kinds of orders a place accepts. An empty list turns
+// ordering off.
+func (h *PublicHandler) SetOrderTypes(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 63)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid menu ID"})
+		return
+	}
+	var req dto.SetOrderTypesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+	orderTypes, err := model.JoinOrderTypes(req.OrderTypes)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	err = h.service.SetOrderTypes(uint(id), orderTypes)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "menu not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"order_types": orderTypes})
 }
 
 func (h *PublicHandler) DisableYummById(c *gin.Context) {

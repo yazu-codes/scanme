@@ -145,6 +145,7 @@ func (m *MenuRepository) GetMenuByUrlName(urlName string) (*dto.PublicMenu, erro
 			continue
 		}
 		items = append(items, dto.PublicMenuItem{
+			ID:                   it.ID,
 			Name:                 it.Name,
 			NameEn:               it.NameEn,
 			Price:                it.Price,
@@ -171,6 +172,8 @@ func (m *MenuRepository) GetMenuByUrlName(urlName string) (*dto.PublicMenu, erro
 	}
 
 	public := &dto.PublicMenu{
+		ID:         menu.ID,
+		OrderTypes: model.SplitOrderTypes(menu.OrderTypes),
 		MenuOwner: dto.PublicMenuOwner{
 			Name:               menu.MenuOwner.Name,
 			Phone:              menu.MenuOwner.Phone,
@@ -394,6 +397,17 @@ func (m *MenuRepository) SuspendMenu(id uint) error {
 func (m *MenuRepository) EnableMenu(id uint) error {
 	if err := m.DB.Model(&model.Menu{}).Where("id = ?", id).Update("suspended", false).Error; err != nil {
 		return err
+	}
+	return nil
+}
+
+func (m *MenuRepository) SetOrderTypes(id uint, orderTypes string) error {
+	result := m.DB.Model(&model.Menu{}).Where("id = ?", id).Update("order_types", orderTypes)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/yazu-codes/scanme.git/internal/dto"
 )
@@ -31,10 +32,39 @@ type TranslateMenuRequest struct {
 	TargetLanguage string         `json:"target_language"`
 }
 
+// withoutOrderingFields returns a copy of the menu as the translation service
+// has always received it. The fields are restored by restoreOrderingFields, so
+// that service doesn't need to know about them.
+func withoutOrderingFields(menu dto.PublicMenu) dto.PublicMenu {
+	menu.ID = 0
+	menu.OrderTypes = nil
+	menu.MenuItems = slices.Clone(menu.MenuItems)
+	for i := range menu.MenuItems {
+		menu.MenuItems[i].ID = 0
+	}
+	return menu
+}
+
+// restoreOrderingFields copies the ids back onto a translated menu. Items are
+// matched by position, as GetMenuByName does for their names. If an item was
+// lost or added on the way the positions can't be trusted, so ordering is left
+// off for this response rather than risk ordering the wrong dish.
+func restoreOrderingFields(translated *dto.PublicMenu, original dto.PublicMenu) {
+	translated.ID = original.ID
+	translated.OrderTypes = nil
+	if len(translated.MenuItems) != len(original.MenuItems) {
+		return
+	}
+	translated.OrderTypes = original.OrderTypes
+	for i := range translated.MenuItems {
+		translated.MenuItems[i].ID = original.MenuItems[i].ID
+	}
+}
+
 func (s *TranslationService) TranslateMenu(menu dto.PublicMenu, targetLanguage string) (*dto.PublicMenu, error) {
 	// Build request payload
 	payload := TranslateMenuRequest{
-		Menu:           menu,
+		Menu:           withoutOrderingFields(menu),
 		SourceLanguage: "en",
 		TargetLanguage: targetLanguage,
 	}
@@ -82,6 +112,8 @@ func (s *TranslationService) TranslateMenu(menu dto.PublicMenu, targetLanguage s
 	}
 
 	translatedMenu.MenuConfiguration.Theme = menu.MenuConfiguration.Theme // Preserve the originally fetched theme
+
+	restoreOrderingFields(&translatedMenu, menu)
 
 	s.logger.Info("Menu translated successfully", "language", targetLanguage)
 	return &translatedMenu, nil

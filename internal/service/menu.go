@@ -135,6 +135,10 @@ func (s *MenuService) EnableMenu(id uint) error {
 	return s.MenuRepository.EnableMenu(id)
 }
 
+func (s *MenuService) SetOrderTypes(id uint, orderTypes string) error {
+	return s.MenuRepository.SetOrderTypes(id, orderTypes)
+}
+
 func (s *MenuService) YummEnable(id uint) error {
 	return s.MenuRepository.YummEnable(id)
 }

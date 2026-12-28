@@ -135,3 +135,31 @@ func TestOnlyAdminsChangeSuspended(t *testing.T) {
 		t.Fatal("an admin could not lift the suspension")
 	}
 }
+
+func TestPublicMenuShowsWhatOrderingNeeds(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	menu := createMenu(t, r, "test-mine")
+
+	public, err := r.GetMenuByUrlName(menu.MenuOwner.UrlName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if public.ID != menu.ID || public.MenuItems[0].ID != menu.MenuItems[0].ID {
+		t.Fatalf("ids missing: %+v", public)
+	}
+	if len(public.OrderTypes) != 0 {
+		t.Fatal("ordering must be off by default")
+	}
+
+	if err := r.SetOrderTypes(uint(menu.ID), "table,delivery"); err != nil {
+		t.Fatal(err)
+	}
+	// Saving the menu from the dashboard must not change it.
+	if err := r.UpdateMenu(&menu, true); err != nil {
+		t.Fatal(err)
+	}
+	public, _ = r.GetMenuByUrlName(menu.MenuOwner.UrlName)
+	if len(public.OrderTypes) != 2 {
+		t.Fatalf("order types: got %v", public.OrderTypes)
+	}
+}

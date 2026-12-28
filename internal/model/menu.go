@@ -25,7 +25,9 @@ type Menu struct {
 	MenuConfiguration MenuConfiguration `json:"menu_configuration" gorm:"constraint:OnDelete:CASCADE;foreignKey:menu_id"`
 	Suspended         bool              `json:"suspended"`
 	YummEligible      bool              `json:"yumm_eligible" gorm:"column:yumm_eligible"`
-	UserID            uint              `json:"-"`
+	// Comma separated OrderTypes this place accepts; empty means ordering is off.
+	OrderTypes string `json:"order_types" gorm:"column:order_types;not null;default:''"`
+	UserID     uint   `json:"-"`
 }
 
 type MenuItem struct {
