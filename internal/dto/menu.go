@@ -5,6 +5,7 @@ package dto
 type PublicMenu struct {
 	ID                int64                   `json:"id,omitempty"`
 	OrderTypes        []string                `json:"order_types,omitempty"`
+	OrderHours        OrderHours              `json:"order_hours,omitempty"`
 	MenuOwner         PublicMenuOwner         `json:"menu_owner"`
 	MenuConfiguration PublicMenuConfiguration `json:"menu_configuration"`
 	MenuItems         []PublicMenuItem        `json:"menu_items"`
@@ -54,6 +55,10 @@ type PublicReviewLink struct {
 
 type SetOrderTypesRequest struct {
 	OrderTypes []string `json:"order_types"`
+}
+
+type SetOrderHoursRequest struct {
+	OrderHours OrderHours `json:"order_hours"`
 }
 
 type SetMenuAssociationsRequest struct {

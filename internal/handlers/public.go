@@ -304,6 +304,38 @@ func (h *PublicHandler) SetOrderTypes(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"order_types": orderTypes})
 }
 
+// SetOrderHours sets when a place takes orders, for each kind of order. Outside
+// these times scanme-ordering refuses them.
+func (h *PublicHandler) SetOrderHours(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 63)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid menu ID"})
+		return
+	}
+	var req dto.SetOrderHoursRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+	if req.OrderHours == nil {
+		req.OrderHours = dto.OrderHours{}
+	}
+	if err := req.OrderHours.Validate(model.OrderTypes); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	err = h.service.SetOrderHours(uint(id), req.OrderHours)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "menu not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"order_hours": req.OrderHours})
+}
+
 func (h *PublicHandler) DisableYummById(c *gin.Context) {
 	id := c.Param("id")
 	idtouint, err := strconv.ParseInt(id, 10, 64)

@@ -38,6 +38,7 @@ type TranslateMenuRequest struct {
 func withoutOrderingFields(menu dto.PublicMenu) dto.PublicMenu {
 	menu.ID = 0
 	menu.OrderTypes = nil
+	menu.OrderHours = nil
 	menu.MenuItems = slices.Clone(menu.MenuItems)
 	for i := range menu.MenuItems {
 		menu.MenuItems[i].ID = 0
@@ -52,10 +53,12 @@ func withoutOrderingFields(menu dto.PublicMenu) dto.PublicMenu {
 func restoreOrderingFields(translated *dto.PublicMenu, original dto.PublicMenu) {
 	translated.ID = original.ID
 	translated.OrderTypes = nil
+	translated.OrderHours = nil
 	if len(translated.MenuItems) != len(original.MenuItems) {
 		return
 	}
 	translated.OrderTypes = original.OrderTypes
+	translated.OrderHours = original.OrderHours
 	for i := range translated.MenuItems {
 		translated.MenuItems[i].ID = original.MenuItems[i].ID
 	}

@@ -27,7 +27,9 @@ type Menu struct {
 	YummEligible      bool              `json:"yumm_eligible" gorm:"column:yumm_eligible"`
 	// Comma separated OrderTypes this place accepts; empty means ordering is off.
 	OrderTypes string `json:"order_types" gorm:"column:order_types;not null;default:''"`
-	UserID     uint   `json:"-"`
+	// When each of them is accepted. Types without hours aren't.
+	OrderHours dto.OrderHours `json:"order_hours" gorm:"column:order_hours;type:text;serializer:json;not null;default:'{}'"`
+	UserID     uint           `json:"-"`
 }
 
 type MenuItem struct {

@@ -27,6 +27,7 @@ func translate(t *testing.T, change func(*dto.PublicMenu)) (sent string, got *dt
 	original = dto.PublicMenu{
 		ID:         7,
 		OrderTypes: []string{"table"},
+		OrderHours: dto.OrderHours{"table": {"mon": {{Open: "10:00", Close: "22:00"}}}},
 		MenuItems:  []dto.PublicMenuItem{{ID: 11, Name: "Супа"}, {ID: 12, Name: "Салата"}},
 	}
 	s := NewTranslationService(server.URL, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -40,10 +41,10 @@ func translate(t *testing.T, change func(*dto.PublicMenu)) (sent string, got *dt
 func TestTranslationKeepsIDs(t *testing.T) {
 	sent, got, original := translate(t, func(m *dto.PublicMenu) { m.MenuItems[0].Name = "Soup" })
 
-	if strings.Contains(sent, `"id"`) || strings.Contains(sent, "order_types") {
+	if strings.Contains(sent, `"id"`) || strings.Contains(sent, "order_types") || strings.Contains(sent, "order_hours") {
 		t.Fatalf("the translation service was sent new fields: %s", sent)
 	}
-	if got.ID != 7 || len(got.OrderTypes) != 1 || got.MenuItems[0].ID != 11 || got.MenuItems[1].ID != 12 {
+	if got.ID != 7 || len(got.OrderTypes) != 1 || len(got.OrderHours["table"]["mon"]) != 1 || got.MenuItems[0].ID != 11 || got.MenuItems[1].ID != 12 {
 		t.Fatalf("ids lost: %+v", got)
 	}
 	if original.MenuItems[0].ID != 11 {
@@ -53,7 +54,7 @@ func TestTranslationKeepsIDs(t *testing.T) {
 
 func TestTranslationThatLosesItemsTurnsOrderingOff(t *testing.T) {
 	_, got, _ := translate(t, func(m *dto.PublicMenu) { m.MenuItems = m.MenuItems[1:] })
-	if len(got.OrderTypes) != 0 || got.MenuItems[0].ID != 0 {
+	if len(got.OrderTypes) != 0 || got.OrderHours != nil || got.MenuItems[0].ID != 0 {
 		t.Fatalf("ordering stayed on with mismatched items: %+v", got)
 	}
 }

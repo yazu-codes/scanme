@@ -174,6 +174,7 @@ func (m *MenuRepository) GetMenuByUrlName(urlName string) (*dto.PublicMenu, erro
 	public := &dto.PublicMenu{
 		ID:         menu.ID,
 		OrderTypes: model.SplitOrderTypes(menu.OrderTypes),
+		OrderHours: menu.OrderHours,
 		MenuOwner: dto.PublicMenuOwner{
 			Name:               menu.MenuOwner.Name,
 			Phone:              menu.MenuOwner.Phone,
@@ -403,6 +404,18 @@ func (m *MenuRepository) EnableMenu(id uint) error {
 
 func (m *MenuRepository) SetOrderTypes(id uint, orderTypes string) error {
 	result := m.DB.Model(&model.Menu{}).Where("id = ?", id).Update("order_types", orderTypes)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (m *MenuRepository) SetOrderHours(id uint, hours dto.OrderHours) error {
+	result := m.DB.Model(&model.Menu{}).Where("id = ?", id).
+		Select("order_hours").Updates(&model.Menu{OrderHours: hours})
 	if result.Error != nil {
 		return result.Error
 	}

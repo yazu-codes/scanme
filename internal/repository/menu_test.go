@@ -3,9 +3,11 @@ package repository
 import (
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/yazu-codes/scanme.git/internal/dto"
 	"github.com/yazu-codes/scanme.git/internal/model"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -161,5 +163,47 @@ func TestPublicMenuShowsWhatOrderingNeeds(t *testing.T) {
 	public, _ = r.GetMenuByUrlName(menu.MenuOwner.UrlName)
 	if len(public.OrderTypes) != 2 {
 		t.Fatalf("order types: got %v", public.OrderTypes)
+	}
+}
+
+func TestSetOrderHours(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	menu := createMenu(t, r, "test-hours")
+	if len(menu.OrderHours) != 0 {
+		t.Fatalf("a new menu has hours: %v", menu.OrderHours)
+	}
+
+	hours := dto.OrderHours{"delivery": {"fri": {{Open: "10:00", Close: "14:00"}, {Open: "18:00", Close: "02:00"}}}}
+	if err := r.SetOrderHours(uint(menu.ID), hours); err != nil {
+		t.Fatal(err)
+	}
+	// Saving the menu, also from a page opened before the hours were set, must
+	// leave them alone.
+	if err := r.UpdateMenu(&menu, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.GetMenuByID(uint(menu.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.OrderHours, hours) {
+		t.Fatalf("got %v, want %v", got.OrderHours, hours)
+	}
+	public, err := r.GetMenuByUrlName(menu.MenuOwner.UrlName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(public.OrderHours, hours) {
+		t.Fatalf("public menu: got %v, want %v", public.OrderHours, hours)
+	}
+
+	if err := r.SetOrderHours(uint(menu.ID), dto.OrderHours{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.GetMenuByID(uint(menu.ID)); len(got.OrderHours) != 0 {
+		t.Fatalf("hours not cleared: %v", got.OrderHours)
+	}
+	if err := r.SetOrderHours(1<<30, hours); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("unknown menu: got %v", err)
 	}
 }
