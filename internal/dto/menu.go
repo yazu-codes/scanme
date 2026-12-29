@@ -6,6 +6,7 @@ type PublicMenu struct {
 	ID                int64                   `json:"id,omitempty"`
 	OrderTypes        []string                `json:"order_types,omitempty"`
 	OrderHours        OrderHours              `json:"order_hours,omitempty"`
+	DeliveryArea      *DeliveryArea           `json:"delivery_area,omitempty"`
 	MenuOwner         PublicMenuOwner         `json:"menu_owner"`
 	MenuConfiguration PublicMenuConfiguration `json:"menu_configuration"`
 	MenuItems         []PublicMenuItem        `json:"menu_items"`
@@ -59,6 +60,11 @@ type SetOrderTypesRequest struct {
 
 type SetOrderHoursRequest struct {
 	OrderHours OrderHours `json:"order_hours"`
+}
+
+// Without an area the place has no location any more.
+type SetDeliveryAreaRequest struct {
+	DeliveryArea *DeliveryArea `json:"delivery_area"`
 }
 
 type SetMenuAssociationsRequest struct {

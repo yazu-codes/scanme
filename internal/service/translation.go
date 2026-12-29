@@ -39,6 +39,7 @@ func withoutOrderingFields(menu dto.PublicMenu) dto.PublicMenu {
 	menu.ID = 0
 	menu.OrderTypes = nil
 	menu.OrderHours = nil
+	menu.DeliveryArea = nil
 	menu.MenuItems = slices.Clone(menu.MenuItems)
 	for i := range menu.MenuItems {
 		menu.MenuItems[i].ID = 0
@@ -54,6 +55,7 @@ func restoreOrderingFields(translated *dto.PublicMenu, original dto.PublicMenu) 
 	translated.ID = original.ID
 	translated.OrderTypes = nil
 	translated.OrderHours = nil
+	translated.DeliveryArea = original.DeliveryArea
 	if len(translated.MenuItems) != len(original.MenuItems) {
 		return
 	}

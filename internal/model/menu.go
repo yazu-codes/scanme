@@ -29,7 +29,9 @@ type Menu struct {
 	OrderTypes string `json:"order_types" gorm:"column:order_types;not null;default:''"`
 	// When each of them is accepted. Types without hours aren't.
 	OrderHours dto.OrderHours `json:"order_hours" gorm:"column:order_hours;type:text;serializer:json;not null;default:'{}'"`
-	UserID     uint           `json:"-"`
+	// Where the place is and how far it delivers; nil until an admin sets it.
+	DeliveryArea *dto.DeliveryArea `json:"delivery_area" gorm:"column:delivery_area;type:text;serializer:json"`
+	UserID       uint              `json:"-"`
 }
 
 type MenuItem struct {

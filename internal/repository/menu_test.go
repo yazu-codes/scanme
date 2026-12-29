@@ -207,3 +207,34 @@ func TestSetOrderHours(t *testing.T) {
 		t.Fatalf("unknown menu: got %v", err)
 	}
 }
+
+func TestSetDeliveryArea(t *testing.T) {
+	r := &MenuRepository{DB: testDB(t)}
+	menu := createMenu(t, r, "test-area")
+	if menu.DeliveryArea != nil {
+		t.Fatalf("a new menu has an area: %v", menu.DeliveryArea)
+	}
+	area := &dto.DeliveryArea{Lat: 42.0209, Lng: 23.0943, RadiusKm: 5}
+	if err := r.SetDeliveryArea(uint(menu.ID), area); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.UpdateMenu(&menu, true); err != nil { // must leave it alone
+		t.Fatal(err)
+	}
+	public, err := r.GetMenuByUrlName(menu.MenuOwner.UrlName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(public.DeliveryArea, area) {
+		t.Fatalf("got %v, want %v", public.DeliveryArea, area)
+	}
+	if err := r.SetDeliveryArea(uint(menu.ID), nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := r.GetMenuByID(uint(menu.ID)); got.DeliveryArea != nil {
+		t.Fatalf("not taken away: %v", got.DeliveryArea)
+	}
+	if err := r.SetDeliveryArea(1<<30, area); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("unknown menu: got %v", err)
+	}
+}

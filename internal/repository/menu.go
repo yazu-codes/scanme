@@ -172,9 +172,10 @@ func (m *MenuRepository) GetMenuByUrlName(urlName string) (*dto.PublicMenu, erro
 	}
 
 	public := &dto.PublicMenu{
-		ID:         menu.ID,
-		OrderTypes: model.SplitOrderTypes(menu.OrderTypes),
-		OrderHours: menu.OrderHours,
+		ID:           menu.ID,
+		OrderTypes:   model.SplitOrderTypes(menu.OrderTypes),
+		OrderHours:   menu.OrderHours,
+		DeliveryArea: menu.DeliveryArea,
 		MenuOwner: dto.PublicMenuOwner{
 			Name:               menu.MenuOwner.Name,
 			Phone:              menu.MenuOwner.Phone,
@@ -414,8 +415,16 @@ func (m *MenuRepository) SetOrderTypes(id uint, orderTypes string) error {
 }
 
 func (m *MenuRepository) SetOrderHours(id uint, hours dto.OrderHours) error {
-	result := m.DB.Model(&model.Menu{}).Where("id = ?", id).
-		Select("order_hours").Updates(&model.Menu{OrderHours: hours})
+	return m.setColumn(id, "order_hours", &model.Menu{OrderHours: hours})
+}
+
+// SetDeliveryArea with nil takes the place off the map.
+func (m *MenuRepository) SetDeliveryArea(id uint, area *dto.DeliveryArea) error {
+	return m.setColumn(id, "delivery_area", &model.Menu{DeliveryArea: area})
+}
+
+func (m *MenuRepository) setColumn(id uint, column string, values *model.Menu) error {
+	result := m.DB.Model(&model.Menu{}).Where("id = ?", id).Select(column).Updates(values)
 	if result.Error != nil {
 		return result.Error
 	}

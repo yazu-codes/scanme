@@ -336,6 +336,36 @@ func (h *PublicHandler) SetOrderHours(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"order_hours": req.OrderHours})
 }
 
+// SetDeliveryArea sets where a place is and how far it delivers.
+func (h *PublicHandler) SetDeliveryArea(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 63)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid menu ID"})
+		return
+	}
+	var req dto.SetDeliveryAreaRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+	if req.DeliveryArea != nil {
+		if err := req.DeliveryArea.Validate(); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+	}
+	err = h.service.SetDeliveryArea(uint(id), req.DeliveryArea)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "menu not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"delivery_area": req.DeliveryArea})
+}
+
 func (h *PublicHandler) DisableYummById(c *gin.Context) {
 	id := c.Param("id")
 	idtouint, err := strconv.ParseInt(id, 10, 64)

@@ -147,6 +147,7 @@ func main() {
 		api.POST("/yumm-disable/:id", publicHandler.DisableYummById)
 		api.PUT("/order-types/:id", publicHandler.SetOrderTypes)
 		api.PUT("/order-hours/:id", publicHandler.SetOrderHours)
+		api.PUT("/delivery-area/:id", publicHandler.SetDeliveryArea)
 		api.POST("/enable-menu/:id", publicHandler.EnableMenuById)
 		api.DELETE("/delete-menu/:id", publicHandler.DeleteMenuById)
 	}

@@ -143,6 +143,10 @@ func (s *MenuService) SetOrderHours(id uint, hours dto.OrderHours) error {
 	return s.MenuRepository.SetOrderHours(id, hours)
 }
 
+func (s *MenuService) SetDeliveryArea(id uint, area *dto.DeliveryArea) error {
+	return s.MenuRepository.SetDeliveryArea(id, area)
+}
+
 func (s *MenuService) YummEnable(id uint) error {
 	return s.MenuRepository.YummEnable(id)
 }
